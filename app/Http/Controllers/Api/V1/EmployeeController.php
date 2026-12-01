@@ -27,6 +27,7 @@ class EmployeeController extends Controller
         $filters = $request->validate([
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'status' => ['sometimes', 'in:active,inactive'],
+            'office_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
@@ -46,6 +47,10 @@ class EmployeeController extends Controller
 
         if (isset($filters['status'])) {
             $query->where('is_active', $filters['status'] === 'active');
+        }
+
+        if (isset($filters['office_id'])) {
+            $query->where('office_id', $filters['office_id']);
         }
 
         $employees = $query->orderBy('id')->paginate($filters['per_page'] ?? 15);

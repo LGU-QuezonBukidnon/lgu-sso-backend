@@ -3,6 +3,7 @@
 use App\Enums\AppRole;
 use App\Models\Application;
 use App\Models\Employee;
+use App\Models\Office;
 use App\Models\Position;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -73,6 +74,42 @@ it('filters employees by active status and paginates the filtered count', functi
         ->assertJsonPath('data.0.uuid', $inactive[2]->uuid)
         ->assertJsonPath('data.1.uuid', $inactive[3]->uuid);
 });
+
+it('filters by office before pagination and combines office, status, and search', function () {
+    $office = Office::factory()->create(['is_active' => false]);
+    $otherOffice = Office::factory()->create();
+    $matches = Employee::factory()->count(2)->inactive()->create(['office_id' => $office->id, 'first_name' => 'Taylor']);
+    Employee::factory()->inactive()->create(['office_id' => $otherOffice->id, 'first_name' => 'Taylor']);
+    Employee::factory()->inactive()->create(['office_id' => null, 'first_name' => 'Taylor']);
+    Employee::factory()->create(['office_id' => $office->id, 'first_name' => 'Taylor', 'is_active' => true]);
+    Employee::factory()->inactive()->create([
+        'office_id' => $office->id,
+        'first_name' => 'Morgan',
+        'middle_name' => null,
+        'last_name' => 'Brown',
+        'email' => 'morgan@example.com',
+    ]);
+
+    $this->asSsoAdmin($this->admin)
+        ->getJson("/api/v1/employees?office_id={$office->id}&search=Taylor&status=inactive&per_page=1&page=2")
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $matches[1]->uuid);
+
+    $this->getJson("/api/v1/employees?office_id={$otherOffice->id}&search=Morgan&status=inactive")
+        ->assertOk()
+        ->assertJsonPath('meta.total', 0)
+        ->assertJsonCount(0, 'data');
+});
+
+it('rejects an invalid employee office ID', function (string $officeId) {
+    $this->asSsoAdmin($this->admin)
+        ->getJson('/api/v1/employees?office_id='.$officeId)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('office_id');
+})->with(['', '0', 'abc']);
 
 it('rejects an unsupported employee status or page size', function () {
     $this->asSsoAdmin($this->admin)
