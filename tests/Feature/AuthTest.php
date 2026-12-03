@@ -190,5 +190,6 @@ it('requires complete details for public registration', function () {
     $this->postJson('/api/v1/auth/register', [
         'first_name' => 'Public',
         'last_name' => 'User',
-    ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'password', 'birthday']);
+    ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'password'])
+        ->assertJsonMissingValidationErrors('birthday');
 });

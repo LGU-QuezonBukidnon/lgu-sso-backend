@@ -13,6 +13,7 @@ class RegisterRequest extends StoreEmployeeRequest
     {
         return [
             ...parent::rules(),
+            'birthday' => ['nullable', 'date', 'before:today'],
             'email' => ['required', 'email', 'max:255', 'unique:employees,email'],
             'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(8)->letters()->numbers(), function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && strlen($value) > 72) {

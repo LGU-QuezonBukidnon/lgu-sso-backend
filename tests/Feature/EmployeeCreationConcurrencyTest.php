@@ -55,7 +55,11 @@ WORKER;
             $process = new Process([PHP_BINARY, '-r', $worker], base_path(), timeout: 20);
             $process->setInput(json_encode([
                 'directory' => $directory, 'number' => $number,
-                'payload' => [...$payload, 'email' => "concurrent-{$number}@example.test"],
+                'payload' => [
+                    ...$payload,
+                    'birthday' => $number % 4 === 0 ? null : $payload['birthday'],
+                    'email' => "concurrent-{$number}@example.test",
+                ],
             ], JSON_THROW_ON_ERROR));
             $process->start();
             $processes[] = $process;

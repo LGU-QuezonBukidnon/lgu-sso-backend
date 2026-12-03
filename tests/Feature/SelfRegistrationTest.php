@@ -72,6 +72,26 @@ it('allows registration without an application and reserves deleted usernames', 
     expect(Employee::where('username', $response->json('username'))->firstOrFail()->applications()->count())->toBe(0);
 });
 
+it('creates an account with a null birthday when no date is given', function (bool $omitBirthday) {
+    $this->payload['birthday'] = null;
+    if ($omitBirthday) {
+        unset($this->payload['birthday']);
+    }
+
+    $this->postJson('/api/v1/auth/register', $this->payload)->assertCreated()
+        ->assertJsonPath('username', 'm.santos')->assertJsonCount(2, 'applications');
+
+    $employee = Employee::where('username', 'm.santos')->firstOrFail();
+    expect($employee->birthday)->toBeNull()->and($employee->age)->toBeNull();
+})->with([true, false]);
+
+it('rejects an invalid birthday when a date is given', function (string $birthday) {
+    $this->payload['birthday'] = $birthday;
+    $this->postJson('/api/v1/auth/register', $this->payload)->assertUnprocessable()
+        ->assertJsonValidationErrors('birthday');
+    expect(Employee::count())->toBe(0);
+})->with(['not a date', '2020-02-30', fn () => today()->toDateString(), fn () => today()->addDay()->toDateString()]);
+
 it('rejects privileged fields and malformed or duplicate application selections', function (string $field, mixed $value) {
     $this->payload[$field] = $value;
     $this->postJson('/api/v1/auth/register', $this->payload)->assertUnprocessable();
@@ -193,6 +213,17 @@ it('rejects repeat registration with another email after the first registration 
     expect(Employee::count())->toBe(1)
         ->and(AuditLog::where('action', 'self_registered')->count())->toBe(1);
 });
+
+it('refers matching names to MIS when either birthday is missing', function (?string $firstBirthday, ?string $secondBirthday) {
+    $this->payload['birthday'] = $firstBirthday;
+    $this->postJson('/api/v1/auth/register', $this->payload)->assertCreated();
+
+    $this->payload['email'] = 'another@example.test';
+    $this->payload['birthday'] = $secondBirthday;
+    $this->postJson('/api/v1/auth/register', $this->payload)->assertUnprocessable()
+        ->assertJsonValidationErrors('account')->assertJsonPath('message', EmployeeCreation::ACCOUNT_EXISTS);
+    expect(Employee::count())->toBe(1);
+})->with([[null, '1995-11-04'], ['1995-11-04', null], [null, null]]);
 
 it('also prevents a super administrator from creating an existing identity', function () {
     $admin = Employee::factory()->create();
